@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CutScript — Calligraphy Segmenter</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.33.0/dist/tabler-icons.min.css">
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -273,8 +274,15 @@ input[type=range] {
 /* Mobile */
 @media (max-width: 700px) {
   .app { flex-direction: column; }
-  .sidebar { width: 100%; height: auto; position: static; }
-  .run-btn { margin-top: 0; }
+  .sidebar { width: 100%; height: auto; position: static; padding-bottom: 5.5rem; }
+  .run-btn {
+    margin-top: 0;
+    position: fixed;
+    left: 1rem; right: 1rem; bottom: 1rem;
+    width: auto;
+    z-index: 50;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.35);
+  }
 }
 </style>
 </head>
@@ -436,7 +444,7 @@ function renderMain() {
           <div class="result-title"><i class="ti ti-photo" style="font-size:15px;flex-shrink:0"></i><span>${name}</span></div>
         </div>
         <div class="result-body" style="color:var(--text-faint);font-size:13px;padding:2rem;text-align:center">
-          <i class="ti ti-hourglass" style="font-size:24px;display:block;margin-bottom:8px"></i>Waiting
+          <i class="ti ti-photo" style="font-size:24px;display:block;margin-bottom:8px"></i>Loaded, you can now start the segmentation
         </div>`;
     } else if (result.status === 'processing') {
       card.innerHTML = `
@@ -507,18 +515,21 @@ function switchTab(btn, safeId, tab) {
   document.getElementById('tab-chars-' + safeId).style.display = tab === 'chars' ? '' : 'none';
 }
 
-function downloadAll(name) {
+async function downloadAll(name) {
   const result = resultMap.get(name);
   if (!result || !result.chars) return;
   const base = name.replace(/\.[^.]+$/, '');
-  result.chars.forEach((c, i) => {
-    setTimeout(() => {
-      const a = document.createElement('a');
-      a.href = c.url;
-      a.download = `${base}_col${String(c.col).padStart(2,'0')}_row${String(c.row).padStart(2,'0')}.jpg`;
-      a.click();
-    }, i * 80);
+  const zip = new JSZip();
+  result.chars.forEach(c => {
+    const fname = `${base}_col${String(c.col).padStart(2,'0')}_row${String(c.row).padStart(2,'0')}.jpg`;
+    zip.file(fname, c.url.split(',')[1], { base64: true });
   });
+  const blob = await zip.generateAsync({ type: 'blob' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${base}_chars.zip`;
+  a.click();
+  URL.revokeObjectURL(a.href);
 }
 
 // Run
