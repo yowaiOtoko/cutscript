@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CutScript — Calligraphy Segmenter</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.33.0/dist/tabler-icons.min.css">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #f5f4f0;
+  --bg-card: #ffffff;
+  --bg-secondary: #f0efe9;
+  --bg-sidebar: #1a1a18;
+  --text: #1a1a18;
+  --text-muted: #6b6a64;
+  --text-faint: #a09e96;
+  --text-sidebar: #e8e6df;
+  --text-sidebar-muted: #8a8880;
+  --border: rgba(0,0,0,0.10);
+  --border-sidebar: rgba(255,255,255,0.08);
+  --accent: #00c853;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111110;
+    --bg-card: #1c1c1a;
+    --bg-secondary: #242422;
+    --bg-sidebar: #0d0d0c;
+    --text: #e8e6df;
+    --text-muted: #8a8880;
+    --text-faint: #5a5955;
+    --text-sidebar: #e8e6df;
+    --text-sidebar-muted: #6b6a64;
+    --border: rgba(255,255,255,0.08);
+    --border-sidebar: rgba(255,255,255,0.06);
+  }
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.app { display: flex; min-height: 100vh; }
+
+/* ── Sidebar ── */
+.sidebar {
+  width: 280px;
+  flex-shrink: 0;
+  background: var(--bg-sidebar);
+  color: var(--text-sidebar);
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 1.25rem 1rem 2rem;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+}
+
+.logo {
+  display: flex; align-items: center; gap: 10px;
+  padding-bottom: 1.25rem;
+  border-bottom: 0.5px solid var(--border-sidebar);
+}
+.logo-mark {
+  width: 34px; height: 34px;
+  background: var(--accent);
+  border-radius: var(--radius-md);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; color: #000; font-weight: 700; flex-shrink: 0;
+  letter-spacing: -1px;
+}
+.logo-name { font-size: 15px; font-weight: 600; color: var(--text-sidebar); }
+.logo-sub  { font-size: 11px; color: var(--text-sidebar-muted); }
+
+.s-label {
+  font-size: 10px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.1em;
+  color: var(--text-sidebar-muted);
+  margin-bottom: 8px;
+}
+
+/* Upload zone */
+.upload-zone {
+  border: 1.5px dashed rgba(255,255,255,0.18);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem 1rem;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.upload-zone:hover, .upload-zone.drag-over {
+  border-color: var(--accent);
+  background: rgba(0,200,83,0.06);
+}
+.upload-zone i { font-size: 26px; color: var(--text-sidebar-muted); display: block; margin-bottom: 6px; }
+.upload-zone p { font-size: 13px; color: var(--text-sidebar-muted); }
+.upload-zone small { font-size: 11px; color: rgba(255,255,255,0.25); }
+
+/* File list */
+.file-list { display: flex; flex-direction: column; gap: 5px; }
+.file-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 9px;
+  background: rgba(255,255,255,0.05);
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  color: var(--text-sidebar);
+}
+.file-item .fname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status-pending    { color: var(--text-sidebar-muted); }
+.status-processing { color: #f5a623; }
+.status-done       { color: var(--accent); }
+.status-error      { color: #ff4d4d; }
+.file-remove {
+  background: none; border: none; cursor: pointer; padding: 2px;
+  color: var(--text-sidebar-muted); line-height: 1;
+}
+.file-remove:hover { color: #ff4d4d; }
+
+/* Params */
+.param-row { margin-bottom: 0.9rem; }
+.param-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; }
+.param-name { font-size: 12px; color: var(--text-sidebar-muted); }
+.param-val  { font-size: 12px; font-weight: 600; color: var(--text-sidebar); }
+input[type=range] {
+  width: 100%; height: 4px; cursor: pointer;
+  accent-color: var(--accent);
+}
+
+/* Run button */
+.run-btn {
+  margin-top: auto;
+  width: 100%; padding: 11px;
+  background: var(--accent);
+  color: #000;
+  border: none; border-radius: var(--radius-md);
+  font-size: 14px; font-weight: 600;
+  cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+  transition: opacity 0.15s;
+}
+.run-btn:hover { opacity: 0.88; }
+.run-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* ── Main ── */
+.main { flex: 1; padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; overflow-x: hidden; }
+
+.empty-state {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 1rem; color: var(--text-faint);
+  padding: 6rem 2rem; text-align: center;
+}
+.empty-state i { font-size: 52px; }
+.empty-state p { font-size: 15px; }
+
+/* Result card */
+.result-card {
+  background: var(--bg-card);
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.result-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 11px 16px;
+  border-bottom: 0.5px solid var(--border);
+  gap: 12px;
+}
+.result-title {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 13px; font-weight: 500;
+  overflow: hidden;
+}
+.result-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.result-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+.badge {
+  font-size: 11px; padding: 2px 9px;
+  border-radius: 20px; font-weight: 500;
+  background: rgba(0,200,83,0.12); color: #00a843;
+}
+.badge-warn { background: rgba(245,166,35,0.12); color: #c47f00; }
+.badge-err  { background: rgba(255,77,77,0.10);  color: #cc2222; }
+
+.dl-btn {
+  font-size: 12px; padding: 5px 11px;
+  background: var(--bg-secondary);
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: pointer; color: var(--text-muted);
+  display: flex; align-items: center; gap: 5px;
+  transition: background 0.1s; text-decoration: none;
+}
+.dl-btn:hover { background: var(--border); }
+
+.result-body { padding: 1rem 1.25rem; }
+
+/* Tabs */
+.tabs {
+  display: flex; gap: 3px;
+  background: var(--bg-secondary);
+  padding: 3px; border-radius: var(--radius-md);
+  margin-bottom: 12px;
+}
+.tab {
+  flex: 1; padding: 6px 12px;
+  font-size: 13px; border: none;
+  background: transparent; border-radius: 6px;
+  cursor: pointer; color: var(--text-muted);
+  transition: background 0.1s, color 0.1s;
+}
+.tab.active {
+  background: var(--bg-card);
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* Debug preview */
+.preview-wrap {
+  overflow-x: auto;
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+}
+.preview-wrap img { display: block; height: auto; }
+
+.zoom-row {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 10px;
+}
+.zoom-row label { font-size: 12px; color: var(--text-faint); white-space: nowrap; }
+.zoom-row input { flex: 1; }
+.zoom-val { font-size: 12px; color: var(--text-muted); min-width: 36px; text-align: right; }
+
+/* Chars grid */
+.chars-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  gap: 8px;
+}
+.char-cell {
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--bg-secondary);
+  cursor: pointer;
+  transition: border-color 0.1s;
+}
+.char-cell:hover { border-color: var(--accent); }
+.char-cell img { width: 100%; height: auto; display: block; }
+.char-label { font-size: 10px; color: var(--text-faint); text-align: center; padding: 3px 0; }
+
+/* Spinner */
+.spinner {
+  width: 14px; height: 14px;
+  border: 2px solid var(--text-faint);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.65s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Mobile */
+@media (max-width: 700px) {
+  .app { flex-direction: column; }
+  .sidebar { width: 100%; height: auto; position: static; }
+  .run-btn { margin-top: 0; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-mark">切</div>
+      <div>
+        <div class="logo-name">CutScript</div>
+        <div class="logo-sub">Calligraphy segmenter</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="s-label">Images</div>
+      <div class="upload-zone" id="uploadZone">
+        <i class="ti ti-upload"></i>
+        <p>Drop images here</p>
+        <small>or click to browse · JPG PNG</small>
+      </div>
+      <input type="file" id="fileInput" accept="image/*" multiple style="display:none">
+    </div>
+
+    <div id="fileListWrap" style="display:none">
+      <div class="s-label">Queue</div>
+      <div class="file-list" id="fileList"></div>
+    </div>
+
+    <div>
+      <div class="s-label">Thresholds</div>
+
+      <div class="param-row">
+        <div class="param-header"><span class="param-name">Column gap</span><span class="param-val" id="v-colGap">15</span></div>
+        <input type="range" id="colGap" min="2" max="60" value="15" step="1">
+      </div>
+      <div class="param-row">
+        <div class="param-header"><span class="param-name">Row gap</span><span class="param-val" id="v-rowGap">2</span></div>
+        <input type="range" id="rowGap" min="1" max="20" value="2" step="1">
+      </div>
+      <div class="param-row">
+        <div class="param-header"><span class="param-name">Ink threshold</span><span class="param-val" id="v-inkThresh">80</span></div>
+        <input type="range" id="inkThresh" min="20" max="200" value="80" step="5">
+      </div>
+      <div class="param-row">
+        <div class="param-header"><span class="param-name">Min char height</span><span class="param-val" id="v-minCharH">20</span></div>
+        <input type="range" id="minCharH" min="5" max="80" value="20" step="1">
+      </div>
+      <div class="param-row">
+        <div class="param-header"><span class="param-name">Merge threshold %</span><span class="param-val" id="v-mergeThresh">60</span></div>
+        <input type="range" id="mergeThresh" min="10" max="95" value="60" step="5">
+      </div>
+      <div class="param-row">
+        <div class="param-header"><span class="param-name">Padding px</span><span class="param-val" id="v-padding">12</span></div>
+        <input type="range" id="padding" min="0" max="40" value="12" step="1">
+      </div>
+    </div>
+
+    <button class="run-btn" id="runBtn" disabled>
+      <i class="ti ti-scissors"></i> Segment all
+    </button>
+  </aside>
+
+  <!-- ── Main ── -->
+  <main class="main" id="mainArea">
+    <div class="empty-state" id="emptyState">
+      <i class="ti ti-files"></i>
+      <p>Upload calligraphy images to begin</p>
+    </div>
+  </main>
+</div>
+
+<script>
+const files = new Map();
+const resultMap = new Map();
+
+// Sliders
+['colGap','rowGap','inkThresh','minCharH','mergeThresh','padding'].forEach(id => {
+  const el = document.getElementById(id);
+  const out = document.getElementById('v-' + id);
+  el.addEventListener('input', () => { out.textContent = el.value; });
+});
+
+function getParams() {
+  return {
+    colGapThresh:  +document.getElementById('colGap').value,
+    rowGapThresh:  +document.getElementById('rowGap').value,
+    inkThresh:     +document.getElementById('inkThresh').value,
+    minCharHeight: +document.getElementById('minCharH').value,
+    mergeThreshPct:+document.getElementById('mergeThresh').value / 100,
+    padding:       +document.getElementById('padding').value,
+  };
+}
+
+// Upload
+const uploadZone = document.getElementById('uploadZone');
+const fileInput  = document.getElementById('fileInput');
+uploadZone.addEventListener('click', () => fileInput.click());
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault(); uploadZone.classList.remove('drag-over');
+  addFiles([...e.dataTransfer.files]);
+});
+fileInput.addEventListener('change', () => addFiles([...fileInput.files]));
+
+function addFiles(list) {
+  list.filter(f => f.type.startsWith('image/')).forEach(f => {
+    if (!files.has(f.name)) files.set(f.name, { file: f, status: 'pending' });
+  });
+  renderSidebar(); renderMain();
+  document.getElementById('runBtn').disabled = files.size === 0;
+}
+
+function renderSidebar() {
+  const wrap = document.getElementById('fileListWrap');
+  const list = document.getElementById('fileList');
+  if (files.size === 0) { wrap.style.display = 'none'; return; }
+  wrap.style.display = 'block';
+  list.innerHTML = '';
+  files.forEach((info, name) => {
+    const cls = { pending:'status-pending', processing:'status-processing', done:'status-done', error:'status-error' }[info.status];
+    const lbl = { pending:'pending', processing:'…', done:'done', error:'error' }[info.status];
+    const d = document.createElement('div');
+    d.className = 'file-item';
+    d.innerHTML = `<i class="ti ti-photo" style="font-size:14px;flex-shrink:0;color:#5a5955"></i>
+      <span class="fname" title="${name}">${name}</span>
+      <span class="${cls}" style="font-size:11px">${lbl}</span>
+      <button class="file-remove" data-name="${name}" aria-label="Remove"><i class="ti ti-x" style="font-size:13px"></i></button>`;
+    list.appendChild(d);
+  });
+  list.querySelectorAll('.file-remove').forEach(btn =>
+    btn.addEventListener('click', () => {
+      files.delete(btn.dataset.name); resultMap.delete(btn.dataset.name);
+      renderSidebar(); renderMain();
+      document.getElementById('runBtn').disabled = files.size === 0;
+    })
+  );
+}
+
+function renderMain() {
+  const main = document.getElementById('mainArea');
+  if (files.size === 0) {
+    main.innerHTML = `<div class="empty-state"><i class="ti ti-files"></i><p>Upload calligraphy images to begin</p></div>`;
+    return;
+  }
+  main.innerHTML = '';
+  files.forEach((info, name) => {
+    const result = resultMap.get(name);
+    const card = document.createElement('div');
+    card.className = 'result-card';
+    card.id = 'card-' + name.replace(/[^a-z0-9]/gi, '_');
+
+    if (!result) {
+      card.innerHTML = `
+        <div class="result-header">
+          <div class="result-title"><i class="ti ti-photo" style="font-size:15px;flex-shrink:0"></i><span>${name}</span></div>
+        </div>
+        <div class="result-body" style="color:var(--text-faint);font-size:13px;padding:2rem;text-align:center">
+          <i class="ti ti-hourglass" style="font-size:24px;display:block;margin-bottom:8px"></i>Waiting
+        </div>`;
+    } else if (result.status === 'processing') {
+      card.innerHTML = `
+        <div class="result-header">
+          <div class="result-title"><div class="spinner"></div><span>${name}</span></div>
+          <span class="badge badge-warn">Processing</span>
+        </div>
+        <div class="result-body" style="font-size:13px;color:var(--text-muted)">Segmenting characters…</div>`;
+    } else if (result.status === 'error') {
+      card.innerHTML = `
+        <div class="result-header">
+          <div class="result-title"><i class="ti ti-alert-circle" style="font-size:15px;color:#ff4d4d;flex-shrink:0"></i><span>${name}</span></div>
+          <span class="badge badge-err">Error</span>
+        </div>
+        <div class="result-body" style="font-size:13px;color:#cc2222">${result.error}</div>`;
+    } else {
+      const chars = result.chars || [];
+      const safeId = name.replace(/[^a-z0-9]/gi, '_');
+      card.innerHTML = `
+        <div class="result-header">
+          <div class="result-title">
+            <i class="ti ti-check" style="font-size:15px;color:#00a843;flex-shrink:0"></i>
+            <span>${name}</span>
+          </div>
+          <div class="result-actions">
+            <span class="badge">${chars.length} chars</span>
+            <button class="dl-btn" onclick="downloadAll('${name}')">
+              <i class="ti ti-download" style="font-size:13px"></i> Download all
+            </button>
+          </div>
+        </div>
+        <div class="result-body">
+          <div class="tabs">
+            <button class="tab active" onclick="switchTab(this,'${safeId}','debug')">Debug view</button>
+            <button class="tab" onclick="switchTab(this,'${safeId}','chars')">Characters (${chars.length})</button>
+          </div>
+          <div id="tab-debug-${safeId}">
+            <div class="zoom-row">
+              <label>Zoom</label>
+              <input type="range" min="20" max="100" value="100" step="5"
+                oninput="this.nextElementSibling.textContent=this.value+'%';
+                         document.getElementById('dimg-${safeId}').style.width=this.value+'%'">
+              <span class="zoom-val">100%</span>
+            </div>
+            <div class="preview-wrap">
+              <img id="dimg-${safeId}" src="${result.debugUrl}" alt="Debug segmentation" style="width:100%">
+            </div>
+          </div>
+          <div id="tab-chars-${safeId}" style="display:none">
+            <div class="chars-grid">
+              ${chars.map(c => `
+                <div class="char-cell" title="col ${c.col} · row ${c.row}">
+                  <img src="${c.url}" alt="char ${c.col}.${c.row}" loading="lazy">
+                  <div class="char-label">${c.col}.${c.row}</div>
+                </div>`).join('')}
+            </div>
+          </div>
+        </div>`;
+    }
+    main.appendChild(card);
+  });
+}
+
+function switchTab(btn, safeId, tab) {
+  btn.closest('.tabs').querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-debug-' + safeId).style.display = tab === 'debug' ? '' : 'none';
+  document.getElementById('tab-chars-' + safeId).style.display = tab === 'chars' ? '' : 'none';
+}
+
+function downloadAll(name) {
+  const result = resultMap.get(name);
+  if (!result || !result.chars) return;
+  const base = name.replace(/\.[^.]+$/, '');
+  result.chars.forEach((c, i) => {
+    setTimeout(() => {
+      const a = document.createElement('a');
+      a.href = c.url;
+      a.download = `${base}_col${String(c.col).padStart(2,'0')}_row${String(c.row).padStart(2,'0')}.jpg`;
+      a.click();
+    }, i * 80);
+  });
+}
+
+// Run
+document.getElementById('runBtn').addEventListener('click', async () => {
+  const params = getParams();
+  const btn = document.getElementById('runBtn');
+  btn.disabled = true;
+  for (const [name, info] of files) {
+    info.status = 'processing';
+    resultMap.set(name, { status: 'processing' });
+    renderSidebar(); renderMain();
+    try {
+      const result = await segmentImage(info.file, params);
+      info.status = 'done';
+      resultMap.set(name, result);
+    } catch (err) {
+      info.status = 'error';
+      resultMap.set(name, { status: 'error', error: err.message });
+    }
+    renderSidebar(); renderMain();
+  }
+  btn.disabled = false;
+});
+
+// ── Core segmentation (runs in-browser, no server) ──
+async function segmentImage(file, params) {
+  const img = await loadImage(file);
+  const W = img.naturalWidth, H = img.naturalHeight;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(img, 0, 0);
+  const { data } = ctx.getImageData(0, 0, W, H);
+
+  // Binarise
+  const bin = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) {
+    const gray = 0.299*data[i*4] + 0.587*data[i*4+1] + 0.114*data[i*4+2];
+    bin[i] = (255 - gray) > params.inkThresh ? 1 : 0;
+  }
+
+  function colProj(x0, x1, y0, y1) {
+    const r = new Float32Array(x1 - x0);
+    for (let y = y0; y < y1; y++)
+      for (let x = x0; x < x1; x++) r[x-x0] += bin[y*W+x];
+    return r;
+  }
+  function rowProj(x0, x1, y0, y1) {
+    const r = new Float32Array(y1 - y0);
+    for (let y = y0; y < y1; y++)
+      for (let x = x0; x < x1; x++) r[y-y0] += bin[y*W+x];
+    return r;
+  }
+  function findRegions(proj, gapThr, minSz) {
+    const n = proj.length, inGap = new Uint8Array(n);
+    for (let i = 0; i < n; i++) inGap[i] = proj[i] < gapThr ? 1 : 0;
+    const regions = []; let prev = 0, inG = inGap[0];
+    for (let i = 1; i <= n; i++) {
+      const cur = i < n ? inGap[i] : 1;
+      if (!inG && cur)  { if (i-prev >= minSz) regions.push([prev, i]); prev = i; }
+      else if (inG && !cur) prev = i;
+      inG = cur;
+    }
+    return regions;
+  }
+
+  // Columns (RTL order for Chinese)
+  let cols = findRegions(colProj(0, W, 0, H), params.colGapThresh, 50).reverse();
+
+  const boxes = [];
+  const pad = params.padding;
+
+  for (let ci = 0; ci < cols.length; ci++) {
+    const [cx, ce] = cols[ci];
+    let segs = findRegions(rowProj(cx, ce, 0, H), params.rowGapThresh, params.minCharHeight);
+    if (segs.length) {
+      const hs = segs.map(([s,e]) => e-s).sort((a,b) => a-b);
+      const med = hs[Math.floor(hs.length/2)];
+      const minH = med * params.mergeThreshPct;
+      const merged = []; let i = 0;
+      while (i < segs.length) {
+        const [s,e] = segs[i], h = e-s;
+        if (h < minH && i+1 < segs.length) { merged.push([s, segs[i+1][1]]); i += 2; }
+        else if (h < minH && merged.length) { merged[merged.length-1][1] = e; i++; }
+        else { merged.push([s,e]); i++; }
+      }
+      segs = merged;
+    }
+    segs.forEach(([ry, re], ri) => {
+      boxes.push({
+        x1: Math.max(0, cx-pad), y1: Math.max(0, ry-pad),
+        x2: Math.min(W, ce+pad), y2: Math.min(H, re+pad),
+        col: ci+1, row: ri+1
+      });
+    });
+  }
+
+  // Debug image
+  const dc = document.createElement('canvas');
+  dc.width = W; dc.height = H;
+  const dctx = dc.getContext('2d');
+  dctx.drawImage(img, 0, 0);
+  dctx.strokeStyle = '#00c853';
+  dctx.lineWidth = Math.max(1.5, W/350);
+  dctx.fillStyle = '#00c853';
+  dctx.font = `${Math.max(11, W/55)}px monospace`;
+  boxes.forEach(b => {
+    dctx.strokeRect(b.x1, b.y1, b.x2-b.x1, b.y2-b.y1);
+    dctx.fillText(`${b.col}.${b.row}`, b.x1+3, b.y1+Math.max(13, W/50));
+  });
+  const debugUrl = dc.toDataURL('image/jpeg', 0.92);
+
+  // Individual chars
+  const chars = boxes.map(b => {
+    const cc = document.createElement('canvas');
+    cc.width = b.x2-b.x1; cc.height = b.y2-b.y1;
+    cc.getContext('2d').drawImage(img, b.x1, b.y1, cc.width, cc.height, 0, 0, cc.width, cc.height);
+    return { col: b.col, row: b.row, url: cc.toDataURL('image/jpeg', 0.95) };
+  });
+
+  return { status: 'done', debugUrl, chars };
+}
+
+function loadImage(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => res(img);
+    img.onerror = rej;
+    img.src = url;
+  });
+}
+</script>
+</body>
+</html>
